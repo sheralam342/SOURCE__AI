@@ -72,58 +72,56 @@ def extract_text(upload):
     filename = upload.name.lower()
 
     if filename.endswith(".pdf"):
-        pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
-        all_pages = []
+    pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
+    all_pages = []
 
-        for page_number, page in enumerate(pdf, start=1):
-            text = page.get_text("text").strip()
+    for page_number, page in enumerate(pdf, start=1):
 
-            # Use OCR when the page has little or no selectable text
-            clean_text = re.sub(
-                r"perfect24u\.com|PERFECT24U\.COM",
-                 "",
-                 text,
-                 flags=re.IGNORECASE
-                 ).strip()
+        # Extract normal PDF text
+        text = page.get_text("text").strip()
 
-            if len(clean_text) < 100:
-                pix = page.get_pixmap(
-                    matrix=fitz.Matrix(2, 2),
-                    alpha=False
-                )
+        # Remove watermark text
+        clean_text = re.sub(
+            r"perfect24u\.com|PERFECT24U\.COM",
+            "",
+            text,
+            flags=re.IGNORECASE
+        ).strip()
 
-                image = Image.open(
-                    BytesIO(pix.tobytes("png"))
-                )
+        # If actual text is missing, use OCR
+        if len(clean_text) < 100:
 
-                text = pytesseract.image_to_string(
-                    image,
-                    lang="eng+urd+ara",
-                    config="--psm 3"
-                ).strip()
+            pix = page.get_pixmap(
+                matrix=fitz.Matrix(2, 2),
+                alpha=False
+            )
 
-            if text:
-                all_pages.append(
-                    f"[Page {page_number}]\n{text}"
-                )
+            image = Image.open(
+                BytesIO(pix.tobytes("png"))
+            )
 
-        pdf.close()
-        return "\n\n".join(all_pages)
+            # OCR: English + Urdu + Arabic
+            ocr_text = pytesseract.image_to_string(
+                image,
+                lang="eng+urd+ara",
+                config="--psm 3"
+            ).strip()
 
-    elif filename.endswith(".docx"):
-        doc = Document(upload)
-        return "\n".join(
-            paragraph.text for paragraph in doc.paragraphs
-        )
+            if len(ocr_text) > len(clean_text):
+                text = ocr_text
+            else:
+                text = clean_text
 
-    elif filename.endswith((".txt", ".md")):
-        return upload.getvalue().decode(
-            "utf-8",
-            errors="ignore"
-        )
+        else:
+            text = clean_text
 
-    return ""
+        if text:
+            all_pages.append(
+                f"[Page {page_number}]\n{text}"
+            )
 
+    pdf.close()
+    return "\n\n".join(all_pages)
 # =========================================================
 # 4. DOCUMENT CHUNKING
 # =========================================================
