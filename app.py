@@ -69,43 +69,53 @@ def active_notebook(db, notebook_id):
 # =========================================================
 
 def extract_text(upload):
-    name = upload.name.lower()
-    raw = upload.getvalue()
+    filename = upload.name.lower()
 
-    if name.endswith(".pdf"):
-        pdf = fitz.open(stream=raw, filetype="pdf")
+    if filename.endswith(".pdf"):
+        pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
+        all_pages = []
 
-        pages = []
+        for page_number, page in enumerate(pdf, start=1):
+            text = page.get_text("text").strip()
 
-        for i, page in enumerate(pdf):
-            page_text = page.get_text("text")
+            # Use OCR when the page has little or no selectable text
+            if len(text) < 40:
+                pix = page.get_pixmap(
+                    matrix=fitz.Matrix(2, 2),
+                    alpha=False
+                )
 
-            pages.append(
-                f"\n[Page {i + 1}]\n{page_text}"
-            )
+                image = Image.open(
+                    BytesIO(pix.tobytes("png"))
+                )
+
+                text = pytesseract.image_to_string(
+                    image,
+                    lang="eng+urd+ara",
+                    config="--psm 3"
+                ).strip()
+
+            if text:
+                all_pages.append(
+                    f"[Page {page_number}]\n{text}"
+                )
 
         pdf.close()
+        return "\n\n".join(all_pages)
 
-        return "\n".join(pages)
+    elif filename.endswith(".docx"):
+        doc = Document(upload)
+        return "\n".join(
+            paragraph.text for paragraph in doc.paragraphs
+        )
 
-    elif name.endswith(".docx"):
-        doc = Document(io.BytesIO(raw))
+    elif filename.endswith((".txt", ".md")):
+        return upload.getvalue().decode(
+            "utf-8",
+            errors="ignore"
+        )
 
-        paragraphs = []
-
-        for paragraph in doc.paragraphs:
-            if paragraph.text.strip():
-                paragraphs.append(paragraph.text.strip())
-
-        return "\n".join(paragraphs)
-
-    elif name.endswith((".txt", ".md")):
-        return raw.decode("utf-8", errors="replace")
-
-    raise ValueError(
-        "Supported formats: PDF, DOCX, TXT and Markdown."
-    )
-
+    return ""
 
 # =========================================================
 # 4. DOCUMENT CHUNKING
