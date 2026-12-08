@@ -764,7 +764,7 @@ with st.sidebar:
     default_model = (
         "gemini-2.5-flash"
         if provider == "Gemini"
-        else "llama-3.3-70b-versatile"
+        else "openai/gpt-oss-120b"
     )
 
     model = st.text_input(
