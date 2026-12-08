@@ -3,7 +3,6 @@ import io
 import json
 import re
 import uuid
-import re
 from pathlib import Path
 from datetime import datetime
 
@@ -72,81 +71,84 @@ def active_notebook(db, notebook_id):
 # =========================================================
 
 
-def extract_text(upload):
+def extract_text(upload, ocr_language="eng", progress_callback=None):
+    """
+    Extract text from PDF, DOCX, TXT and Markdown files.
+
+    PDF pages use normal text extraction first. OCR is used only when
+    the page has little or no selectable text.
+    """
     filename = upload.name.lower()
 
     if filename.endswith(".pdf"):
-        pdf = fitz.open(
-            stream=upload.getvalue(),
-            filetype="pdf"
-        )
-
         all_pages = []
 
-        for page_number, page in enumerate(pdf, start=1):
+        # The context manager closes the PDF even if extraction fails.
+        with fitz.open(
+            stream=upload.getvalue(),
+            filetype="pdf"
+        ) as pdf:
 
-            # 1. Try normal PDF text extraction
-            extracted_text = page.get_text("text").strip()
+            total_pages = len(pdf)
 
-            # 2. Remove the repeated watermark
-            clean_text = re.sub(
-                r"perfect24u\.com",
-                "",
-                extracted_text,
-                flags=re.IGNORECASE
-            ).strip()
+            for page_number, page in enumerate(pdf, start=1):
+                # First try selectable PDF text.
+                extracted_text = page.get_text("text", sort=True).strip()
 
-            # 3. Use OCR if meaningful text is missing
-            if len(clean_text) < 100:
-
-                pix = page.get_pixmap(
-                    matrix=fitz.Matrix(2, 2),
-                    alpha=False
-                )
-
-                image = Image.open(
-                    BytesIO(pix.tobytes("png"))
-                )
-
-                ocr_text = pytesseract.image_to_string(
-                    image,
-                    lang="eng+urd+ara",
-                    config="--psm 3"
-                ).strip()
-
-                # Remove watermark from OCR result too
-                ocr_text = re.sub(
-                    r"perfect24u\.com",
+                # Remove the repeated watermark.
+                clean_text = re.sub(
+                    r"perfect24u\\.com",
                     "",
-                    ocr_text,
+                    extracted_text,
                     flags=re.IGNORECASE
                 ).strip()
 
-                # Use whichever result has more text
-                if len(ocr_text) > len(clean_text):
-                    text = ocr_text
+                used_ocr = False
+
+                # OCR only pages that do not contain enough readable text.
+                if len(clean_text) < 100:
+                    used_ocr = True
+
+                    # A 1.5x grayscale image is usually sufficient for
+                    # textbook OCR and is faster/smaller than 2x colour.
+                    pix = page.get_pixmap(
+                        matrix=fitz.Matrix(1.5, 1.5),
+                        colorspace=fitz.csGRAY,
+                        alpha=False
+                    )
+
+                    image_bytes = pix.tobytes("png")
+                    image = Image.open(BytesIO(image_bytes))
+
+                    ocr_text = pytesseract.image_to_string(
+                        image,
+                        lang=ocr_language,
+                        config="--oem 1 --psm 3"
+                    ).strip()
+
+                    ocr_text = re.sub(
+                        r"perfect24u\\.com",
+                        "",
+                        ocr_text,
+                        flags=re.IGNORECASE
+                    ).strip()
+
+                    text = ocr_text if len(ocr_text) > len(clean_text) else clean_text
                 else:
                     text = clean_text
 
-            else:
-                text = clean_text
+                if text:
+                    all_pages.append(f"[Page {page_number}]\\n{text}")
 
-            # 4. Save each page separately
-            if text:
-                all_pages.append(
-                    f"[Page {page_number}]\n{text}"
-                )
+                if progress_callback:
+                    progress_callback(page_number, total_pages, used_ocr)
 
-        pdf.close()
-
-        return "\n\n".join(all_pages)
+        return "\\n\\n".join(all_pages)
 
     elif filename.endswith(".docx"):
         doc = Document(upload)
-
-        return "\n".join(
-            paragraph.text
-            for paragraph in doc.paragraphs
+        return "\\n".join(
+            paragraph.text for paragraph in doc.paragraphs
         )
 
     elif filename.endswith((".txt", ".md")):
@@ -156,6 +158,8 @@ def extract_text(upload):
         )
 
     return ""
+
+
 # =========================================================
 # 4. DOCUMENT CHUNKING
 # =========================================================
@@ -990,12 +994,32 @@ with tabs[1]:
         accept_multiple_files=True
     )
 
+    ocr_choice = st.selectbox(
+        "OCR language",
+        options=[
+            "English (faster)",
+            "English + Urdu + Arabic"
+        ]
+    )
+    ocr_language = (
+        "eng"
+        if ocr_choice == "English (faster)"
+        else "eng+urd+ara"
+    )
+
+    st.caption(
+        "Choose English for faster processing when your PDF is an English textbook. "
+        "Choose the combined option if the scanned pages contain Urdu or Arabic."
+    )
+
     if st.button(
         "Add selected sources",
-        disabled=not files
+        disabled=not files,
+        type="primary"
     ):
 
         added = 0
+        skipped = 0
 
         for file in files:
 
@@ -1004,18 +1028,44 @@ with tabs[1]:
                 for source in nb["sources"]
             ):
                 st.warning(f"{file.name} is already uploaded.")
+                skipped += 1
                 continue
+
+            progress_bar = st.progress(0)
+            progress_status = st.empty()
 
             try:
 
-                content = extract_text(file)
-
-                if not content.strip():
-
-                    st.warning(
-                        f"No readable text found in {file.name}."
+                if file.name.lower().endswith(".pdf"):
+                    progress_status.info(
+                        f"Preparing {file.name} for page-by-page processing..."
                     )
 
+                    def update_pdf_progress(page_number, total_pages, used_ocr):
+                        progress_bar.progress(
+                            page_number / total_pages
+                        )
+                        task = "OCR recognition" if used_ocr else "Text extraction"
+                        progress_status.info(
+                            f"{file.name}: page {page_number} of {total_pages} "
+                            f"· {task}"
+                        )
+
+                    content = extract_text(
+                        file,
+                        ocr_language=ocr_language,
+                        progress_callback=update_pdf_progress
+                    )
+                else:
+                    progress_status.info(f"Reading {file.name}...")
+                    content = extract_text(file)
+                    progress_bar.progress(1.0)
+
+                if not content.strip():
+                    progress_status.warning(
+                        f"No readable text found in {file.name}."
+                    )
+                    skipped += 1
                     continue
 
                 source = {
@@ -1027,25 +1077,29 @@ with tabs[1]:
                 }
 
                 nb["sources"].append(source)
-
                 added += 1
+                progress_status.success(
+                    f"Finished {file.name}. Extracted text from the document."
+                )
 
             except Exception as error:
-
-                st.error(
+                progress_status.error(
                     f"Could not read {file.name}: {error}"
                 )
 
         save_db(db)
 
-        st.success(f"Added {added} source(s).")
+        if added:
+            st.success(f"Added {added} source(s).")
+        if skipped:
+            st.info(f"Skipped {skipped} file(s).")
 
-        st.rerun()
+        if added:
+            st.rerun()
 
     st.divider()
 
     if not nb["sources"]:
-
         st.info("Your source list is empty.")
 
     for source in nb["sources"]:
@@ -1064,27 +1118,19 @@ with tabs[1]:
             units = detect_units(text_preview)
 
             if units:
-
                 st.markdown("**Detected units and chapters:**")
-
                 for unit in units:
-
-                    st.write(
-                        f"• {unit['heading']}"
-                    )
+                    st.write(f"• {unit['heading']}")
 
             if st.button(
                 "Remove source",
                 key="remove_" + source["id"]
             ):
-
                 nb["sources"] = [
                     s for s in nb["sources"]
                     if s["id"] != source["id"]
                 ]
-
                 save_db(db)
-
                 st.rerun()
 
 
