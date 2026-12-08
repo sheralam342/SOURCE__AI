@@ -116,7 +116,7 @@ with st.sidebar:
     st.divider()
     st.caption("AI PROVIDER")
     provider = st.selectbox("Provider", ["Gemini", "Groq"])
-    default_model = "gemini-2.5-flash" if provider == "Gemini" else "llama-3.3-70b-versatile"
+    default_model = "gemini-2.5-flash" if provider == "Gemini" else "openai/gpt-oss-120b"
     model = st.text_input("Model", value=default_model)
     env_key = os.getenv("GEMINI_API_KEY" if provider == "Gemini" else "GROQ_API_KEY", "")
     api_key = st.text_input("API key", value=env_key, type="password", help="Your key stays in this local app session. Do not share it.")
