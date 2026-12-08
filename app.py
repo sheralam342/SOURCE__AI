@@ -80,13 +80,13 @@ def extract_text(upload):
 
             # Use OCR when the page has little or no selectable text
             clean_text = re.sub(
-             r"perfect24u\.com|PERFECT24U\.COM",
-             "",
-             text,
-             flags=re.IGNORECASE
-             ).strip()
+                r"perfect24u\.com|PERFECT24U\.COM",
+                 "",
+                 text,
+                 flags=re.IGNORECASE
+                 ).strip()
 
-if len(clean_text) < 100:
+            if len(clean_text) < 100:
                 pix = page.get_pixmap(
                     matrix=fitz.Matrix(2, 2),
                     alpha=False
