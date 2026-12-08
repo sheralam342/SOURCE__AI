@@ -71,60 +71,91 @@ def active_notebook(db, notebook_id):
 # 3. DOCUMENT EXTRACTION
 # =========================================================
 
+
 def extract_text(upload):
     filename = upload.name.lower()
 
     if filename.endswith(".pdf"):
-        pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
+        pdf = fitz.open(
+            stream=upload.getvalue(),
+            filetype="pdf"
+        )
+
         all_pages = []
 
         for page_number, page in enumerate(pdf, start=1):
 
-             # Extract normal PDF text
-            text = page.get_text("text").strip()
+            # 1. Try normal PDF text extraction
+            extracted_text = page.get_text("text").strip()
 
-            # Remove watermark text
+            # 2. Remove the repeated watermark
             clean_text = re.sub(
-                r"perfect24u\.com|PERFECT24U\.COM",
+                r"perfect24u\.com",
                 "",
-                 text,
+                extracted_text,
                 flags=re.IGNORECASE
             ).strip()
 
-        # If actual text is missing, use OCR
-        if len(clean_text) < 100:
+            # 3. Use OCR if meaningful text is missing
+            if len(clean_text) < 100:
 
-            pix = page.get_pixmap(
-                matrix=fitz.Matrix(2, 2),
-                alpha=False
-            )
+                pix = page.get_pixmap(
+                    matrix=fitz.Matrix(2, 2),
+                    alpha=False
+                )
 
-            image = Image.open(
-                BytesIO(pix.tobytes("png"))
-            )
+                image = Image.open(
+                    BytesIO(pix.tobytes("png"))
+                )
 
-            # OCR: English + Urdu + Arabic
-            ocr_text = pytesseract.image_to_string(
-                image,
-                lang="eng+urd+ara",
-                config="--psm 3"
-            ).strip()
+                ocr_text = pytesseract.image_to_string(
+                    image,
+                    lang="eng+urd+ara",
+                    config="--psm 3"
+                ).strip()
 
-            if len(ocr_text) > len(clean_text):
-                text = ocr_text
+                # Remove watermark from OCR result too
+                ocr_text = re.sub(
+                    r"perfect24u\.com",
+                    "",
+                    ocr_text,
+                    flags=re.IGNORECASE
+                ).strip()
+
+                # Use whichever result has more text
+                if len(ocr_text) > len(clean_text):
+                    text = ocr_text
+                else:
+                    text = clean_text
+
             else:
                 text = clean_text
 
-        else:
-            text = clean_text
+            # 4. Save each page separately
+            if text:
+                all_pages.append(
+                    f"[Page {page_number}]\n{text}"
+                )
 
-        if text:
-            all_pages.append(
-                f"[Page {page_number}]\n{text}"
-            )
+        pdf.close()
 
-    pdf.close()
-    return "\n\n".join(all_pages)
+        return "\n\n".join(all_pages)
+
+    elif filename.endswith(".docx"):
+        doc = Document(upload)
+
+        return "\n".join(
+            paragraph.text
+            for paragraph in doc.paragraphs
+        )
+
+    elif filename.endswith((".txt", ".md")):
+        return upload.getvalue().decode(
+            "utf-8",
+            errors="ignore"
+        )
+
+    return ""
 # =========================================================
 # 4. DOCUMENT CHUNKING
 # =========================================================
