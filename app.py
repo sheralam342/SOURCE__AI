@@ -1,9 +1,9 @@
-
 import os
 import io
 import json
 import re
 import uuid
+import re
 from pathlib import Path
 from datetime import datetime
 
@@ -79,7 +79,14 @@ def extract_text(upload):
             text = page.get_text("text").strip()
 
             # Use OCR when the page has little or no selectable text
-            if len(text) < 40:
+            clean_text = re.sub(
+             r"perfect24u\.com|PERFECT24U\.COM",
+             "",
+             text,
+             flags=re.IGNORECASE
+             ).strip()
+
+if len(clean_text) < 100:
                 pix = page.get_pixmap(
                     matrix=fitz.Matrix(2, 2),
                     alpha=False
