@@ -72,21 +72,21 @@ def extract_text(upload):
     filename = upload.name.lower()
 
     if filename.endswith(".pdf"):
-    pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
-    all_pages = []
+        pdf = fitz.open(stream=upload.getvalue(), filetype="pdf")
+        all_pages = []
 
-    for page_number, page in enumerate(pdf, start=1):
+        for page_number, page in enumerate(pdf, start=1):
 
-        # Extract normal PDF text
-        text = page.get_text("text").strip()
+             # Extract normal PDF text
+            text = page.get_text("text").strip()
 
-        # Remove watermark text
-        clean_text = re.sub(
-            r"perfect24u\.com|PERFECT24U\.COM",
-            "",
-            text,
-            flags=re.IGNORECASE
-        ).strip()
+            # Remove watermark text
+            clean_text = re.sub(
+                r"perfect24u\.com|PERFECT24U\.COM",
+                "",
+                 text,
+                flags=re.IGNORECASE
+            ).strip()
 
         # If actual text is missing, use OCR
         if len(clean_text) < 100:
