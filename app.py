@@ -11,6 +11,9 @@ import streamlit as st
 import fitz
 from docx import Document
 from dotenv import load_dotenv
+import pytesseract
+from PIL import Image
+from io import BytesIO
 
 # =========================================================
 # 1. APPLICATION CONFIGURATION
