@@ -78,10 +78,43 @@ def active_notebook(db, notebook_id):
 
 st.markdown("""
 <style>
-.block-container {padding-top: 1.5rem; max-width: 1500px;}
-[data-testid="stSidebar"] {border-right: 1px solid rgba(120,120,120,.2);}
-.hero {padding: 1.1rem 1.3rem; border: 1px solid rgba(120,120,120,.25); border-radius: 16px; margin-bottom: 1rem;}
-.small-muted {color: #888; font-size: .88rem;}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --sw-ink:#182230; --sw-muted:#667085; --sw-line:#e7eaf0; --sw-accent:#5b5bd6; --sw-soft:#f3f3ff; }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+.stApp { background:linear-gradient(180deg,#f8f9fc 0%,#f5f7fb 100%); color:var(--sw-ink); }
+.block-container { max-width:1440px; padding-top:2rem; padding-bottom:3rem; }
+[data-testid="stSidebar"] { background:#fff; border-right:1px solid var(--sw-line); }
+[data-testid="stSidebar"] > div:first-child { padding-top:1.3rem; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#667085; }
+.sw-brand { display:flex; align-items:center; gap:11px; padding:8px 4px 18px; }
+.sw-logo { width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#6565e8,#4545b8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:21px;box-shadow:0 7px 18px #5b5bd633; }
+.sw-brand-name { font:800 19px 'Manrope',sans-serif;letter-spacing:-.6px;color:#20263a; }
+.sw-brand-sub { font-size:11px;color:#8790a2;margin-top:2px; }
+.sw-hero { position:relative; overflow:hidden; background:linear-gradient(115deg,#22264a 0%,#353b78 58%,#5b5bd6 100%); color:white; padding:30px 34px; border-radius:22px; margin:0 0 24px; box-shadow:0 14px 34px #30356b20; }
+.sw-hero:after { content:''; position:absolute; width:250px;height:250px;border:1px solid #ffffff20;border-radius:50%;right:5%;top:-145px;box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff06; }
+.sw-eyebrow { font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#c9ccff;font-weight:700;margin-bottom:9px; }
+.sw-hero h1 { font:800 clamp(25px,3vw,34px) 'Manrope',sans-serif;letter-spacing:-1.2px;margin:0 0 8px;color:white; }
+.sw-hero p { margin:0;color:#e0e2ff;font-size:14px;max-width:650px; }
+.sw-section { font:700 18px 'Manrope',sans-serif;color:#20263a;letter-spacing:-.3px;margin:5px 0 5px; }
+.sw-muted { color:#7b8496;font-size:13px; }
+.sw-card { background:#fff;border:1px solid var(--sw-line);border-radius:16px;padding:18px 20px;box-shadow:0 3px 12px #17203308;height:100%; }
+.sw-card-label { color:#7b8496;font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700; }
+.sw-card-value { color:#222943;font:800 25px 'Manrope',sans-serif;margin-top:5px; }
+.stButton>button, .stFormSubmitButton>button { border-radius:10px;border:1px solid #e1e4ed;padding:.55rem 1rem;font-weight:600;transition:all .18s ease; }
+.stButton>button[kind="primary"], .stFormSubmitButton>button[kind="primary"] { background:#5555cc;border-color:#5555cc;color:white;box-shadow:0 4px 10px #5555cc25; }
+.stButton>button:hover { border-color:#7777df;color:#4848bd;transform:translateY(-1px); }
+.stButton>button[kind="primary"]:hover { background:#4444b8;color:#fff; }
+.stTabs [data-baseweb="tab-list"] { gap:7px;border-bottom:1px solid var(--sw-line); }
+.stTabs [data-baseweb="tab"] { background:transparent;border-radius:9px 9px 0 0;padding:11px 16px;color:#70798b;font-weight:600; }
+.stTabs [aria-selected="true"] { color:#4d4dc3!important;border-bottom:3px solid #5b5bd6!important; }
+.stTextInput input, .stTextArea textarea, [data-baseweb="select"]>div { border-radius:10px!important;border-color:#dfe3ec!important;background:#fff!important; }
+[data-testid="stFileUploader"] { background:#fff;border:1.5px dashed #c9cbea;border-radius:15px;padding:12px; }
+[data-testid="stExpander"] { border:1px solid var(--sw-line);border-radius:12px;background:#fff; }
+[data-testid="stChatMessage"] { background:#fff;border:1px solid var(--sw-line);border-radius:14px;padding:12px 15px;margin-bottom:10px; }
+.stAlert { border-radius:12px; }
+hr { border-color:var(--sw-line); }
+.small-muted { color:#8790a2;font-size:.88rem; }
+@media(max-width:700px){ .block-container{padding:1rem .8rem 2rem}.sw-hero{padding:23px 21px}.sw-hero:after{right:-100px} }
 </style>
 """, unsafe_allow_html=True)
 
@@ -91,8 +124,8 @@ if "selected_id" not in st.session_state:
 if "chat_history" not in st.session_state: st.session_state.chat_history = []
 
 with st.sidebar:
-    st.title("📚 SourceWise AI")
-    st.caption("Your personal source-grounded research workspace")
+    st.markdown('<div class="sw-brand"><div class="sw-logo">✦</div><div><div class="sw-brand-name">SourceWise AI</div><div class="sw-brand-sub">YOUR KNOWLEDGE WORKSPACE</div></div></div>', unsafe_allow_html=True)
+    st.caption("Research clearly. Learn deeply.")
     if st.button("＋ New notebook", use_container_width=True):
         st.session_state.create_notebook = True
     if st.session_state.get("create_notebook"):
@@ -124,31 +157,36 @@ with st.sidebar:
 
 nb = active_notebook(db, st.session_state.selected_id) if st.session_state.selected_id else None
 
-st.markdown('<div class="hero"><h1 style="margin:0">Research, understand, remember.</h1><div class="small-muted">Upload your sources. Ask questions. Turn information into useful study material.</div></div>', unsafe_allow_html=True)
+st.markdown('<div class="sw-hero"><div class="sw-eyebrow">AI-powered research workspace</div><h1>Turn your sources into understanding.</h1><p>Bring your documents together, ask meaningful questions, and create study materials grounded in the information you trust.</p></div>', unsafe_allow_html=True)
 
 if not nb:
-    st.info("Create your first notebook from the left sidebar to get started.")
-    st.markdown("### What you can do")
+    st.markdown('<div class="sw-section">Start with a notebook</div><div class="sw-muted">Create a workspace for a subject, project, or research topic using the button in the sidebar.</div>', unsafe_allow_html=True)
+    st.write("")
     c1,c2,c3 = st.columns(3)
-    c1.markdown("**1. Add sources**\n\nUpload your course notes, PDFs, reports or documents.")
-    c2.markdown("**2. Ask questions**\n\nGet answers grounded in the material you supplied.")
-    c3.markdown("**3. Study smarter**\n\nCreate summaries, revision guides and practice questions.")
+    for col,icon,title,desc in [(c1,"01","Add your sources","Bring PDFs, Word documents, text files, and notes into one place."),(c2,"02","Ask with context","Get AI answers based on the documents in your notebook."),(c3,"03","Create study tools","Turn source material into summaries, quizzes, and flashcards.")]:
+        with col:
+            st.markdown(f'<div class="sw-card"><div class="sw-card-label">STEP {icon}</div><div style="font:700 17px Manrope;margin:9px 0 6px;color:#252b45">{title}</div><div class="sw-muted">{desc}</div></div>', unsafe_allow_html=True)
     st.stop()
 
 top1, top2 = st.columns([3,1])
 with top1:
-    st.subheader(nb["name"])
-    st.caption(f"{len(nb['sources'])} source(s) · {len(nb['notes'])} saved note(s)")
+    st.markdown(f'<div class="sw-section">{nb["name"]}</div><div class="sw-muted">Your notebook workspace · Keep your research and learning materials together.</div>', unsafe_allow_html=True)
+    st.write("")
 with top2:
     if st.button("Delete notebook", type="secondary"):
         db["notebooks"] = [x for x in db["notebooks"] if x["id"] != nb["id"]]
         save_db(db); st.session_state.selected_id = db["notebooks"][0]["id"] if db["notebooks"] else None
         st.session_state.chat_history = []; st.rerun()
 
-tabs = st.tabs(["💬 Chat", "📄 Sources", "✨ Studio", "📝 Notes"])
+m1,m2,m3 = st.columns(3)
+for col,label,value in [(m1,"SOURCES",str(len(nb["sources"]))),(m2,"SAVED NOTES",str(len(nb["notes"]))),(m3,"WORKSPACE STATUS","Ready")]:
+    with col:
+        st.markdown(f'<div class="sw-card"><div class="sw-card-label">{label}</div><div class="sw-card-value">{value}</div></div>', unsafe_allow_html=True)
+st.write("")
+tabs = st.tabs(["Chat", "Sources", "Studio", "Notes"])
 
 with tabs[1]:
-    st.markdown("### Add sources")
+    st.markdown('<div class="sw-section">Your sources</div><div class="sw-muted">Upload reference material to ground your conversations and study tools.</div>', unsafe_allow_html=True)
     files = st.file_uploader("Upload PDF, DOCX, TXT or Markdown files", type=["pdf","docx","txt","md"], accept_multiple_files=True)
     if st.button("Add selected sources", disabled=not files):
         added = 0
@@ -171,7 +209,7 @@ with tabs[1]:
                 save_db(db); st.rerun()
 
 with tabs[0]:
-    st.markdown("### Ask your sources")
+    st.markdown('<div class="sw-section">Ask your sources</div><div class="sw-muted">Ask questions and get answers grounded in the documents in this notebook.</div>', unsafe_allow_html=True)
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
@@ -203,8 +241,7 @@ Cite claims inline using [Source: filename, section N]. Distinguish direct evide
                         st.caption("Check your API key, model name and internet connection.")
 
 with tabs[2]:
-    st.markdown("### Studio")
-    st.caption("Create learning materials from the sources in this notebook.")
+    st.markdown('<div class="sw-section">Studio</div><div class="sw-muted">Create useful learning materials from the sources in this notebook.</div>', unsafe_allow_html=True)
     if not nb["sources"]:
         st.info("Add sources first to use Studio.")
     else:
@@ -237,7 +274,7 @@ Focus: {focus or 'the complete notebook'}\n\nSOURCES:\n{context}"""
                     except Exception as e: st.error(f"Generation failed: {e}")
 
 with tabs[3]:
-    st.markdown("### Notebook notes")
+    st.markdown('<div class="sw-section">Notebook notes</div><div class="sw-muted">Capture your own thoughts and keep useful AI outputs close to your sources.</div>', unsafe_allow_html=True)
     with st.form("add_note"):
         note_title=st.text_input("Note title")
         note_body=st.text_area("Write a note", height=120)
